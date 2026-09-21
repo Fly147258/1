@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>网络监控仪表盘 | Network Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#020617;
+  --bg-radial:radial-gradient(circle at top left, #111827, #020617);
+  --card-bg:rgba(30,41,59,0.7);
+  --card-border:rgba(255,255,255,0.08);
+  --text:#e2e8f0;
+  --text-sub:#94a3b8;
+  --slate-700:#334155;
+  --slate-800:#1e293b;
+}
+.light{
+  --bg:#f8fafc;
+  --bg-radial:#ffffff;
+  --card-bg:rgba(255,255,255,0.72);
+  --card-border:rgba(0,0,0,0.08);
+  --text:#1e293b;
+  --text-sub:#475569;
+  --slate-700:#cbd5e1;
+  --slate-800:#e2e8f0;
+}
+body {
+  background: var(--bg-radial);
+  color: var(--text);
+  background-color:var(--bg);
+}
+.glass {
+  background: var(--card-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--card-border);
+}
+.card-hover {
+  transition: all 0.3s ease;
+}
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(37,99,235,0.18);
+}
+.scrollbar-thin::-webkit-scrollbar {
+  width:6px;height:6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background:#475569;
+  border-radius:99px;
+}
+.num-animate {
+  transition: all 0.25s cubic-bezier(0.2,0,0.2,1);
+}
+.net-primary{color:#2563eb;}
+.net-green{color:#22c55e;}
+.net-yellow{color:#eab308;}
+.net-red{color:#ef4444;}
+.bg-slate-700{background:var(--slate-700);}
+.bg-slate-800{background:var(--slate-800);}
+.text-slate-200{color:var(--text);}
+.text-slate-300{color:var(--text);}
+.text-slate-400{color:var(--text-sub);}
+.text-slate-500{color:var(--text-sub);}
+.text-slate-600{color:var(--text-sub);}
+.text-slate-800{background:var(--slate-800);}
+@keyframes fadeIn{
+  0%{opacity:0;}
+  100%{opacity:1;}
+}
+@keyframes slideUp{
+  0%{transform:translateY(12px);opacity:0;}
+  100%{transform:translateY(0);opacity:1;}
+}
+@keyframes pulse-slow{
+  0%,100%{opacity:1;}
+  50%{opacity:0.6;}
+}
+.animate-fade-in{animation:fadeIn 0.4s ease-out;}
+.animate-slide-up{animation:slideUp 0.35s ease-out;}
+.animate-pulse-slow{animation:pulse-slow 2.5s cubic-bezier(0.4,0,0.6,1) infinite;}
+</style>
+</head>
+<body class="min-h-screen p-6 scrollbar-thin">
+<div class="max-w-[1600px] mx-auto">
+  <!-- 顶部导航栏 -->
+  <header class="glass rounded-2xl p-5 mb-6 flex justify-between items-center card-hover animate-fade-in">
+    <div class="flex items-center gap-3">
+      <i class="fa fa-wifi text-net-primary text-2xl animate-pulse-slow"></i>
+      <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">网络监控仪表盘</h1>
+      <span class="text-xs px-2 py-1 rounded bg-net-primary/20 text-blue-300">V2.0</span>
+    </div>
+    <div class="flex items-center gap-6">
+      <div class="flex items-center gap-2">
+        <span class="text-sm">自动刷新</span>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input id="autoRefreshToggle" type="checkbox" checked class="sr-only peer">
+          <div class="w-11 h-6 bg-slate-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-net-primary"></div>
+        </label>
+      </div>
+      <button id="themeBtn" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 transition flex items-center gap-2">
+        <i class="fa fa-moon-o"></i> 切换主题
+      </button>
+      <button id="refreshBtn" class="px-4 py-2 rounded-lg bg-net-primary hover:bg-blue-700 transition flex items-center gap-2">
+        <i class="fa fa-refresh"></i> 立即刷新
+      </button>
+    </div>
+  </header>
+
+  <!-- 核心指标卡片行 -->
+  <div class="grid grid-cols-5 gap-5 mb-6 animate-slide-up">
+    <div class="glass rounded-xl p-5 card-hover">
+      <div class="flex justify-between">
+        <div>
+          <p class="text-slate-400 text-sm">下载速度</p>
+          <p class="text-3xl font-bold text-net-green num-animate" id="downloadSpeed">0.00</p>
+          <span class="text-sm text-slate-400">MB/s</span>
+        </div>
+        <div class="text-net-green text-3xl opacity-60"><i class="fa fa-arrow-down"></i></div>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <div class="flex justify-between">
+        <div>
+          <p class="text-slate-400 text-sm">上传速度</p>
+          <p class="text-3xl font-bold text-net-yellow num-animate" id="uploadSpeed">0.00</p>
+          <span class="text-sm text-slate-400">MB/s</span>
+        </div>
+        <div class="text-net-yellow text-3xl opacity-60"><i class="fa fa-arrow-up"></i></div>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <div class="flex justify-between">
+        <div>
+          <p class="text-slate-400 text-sm">延迟 Ping</p>
+          <p class="text-3xl font-bold text-net-primary num-animate" id="pingVal">0</p>
+          <span class="text-sm text-slate-400">ms</span>
+        </div>
+        <div class="text-net-primary text-3xl opacity-60"><i class="fa fa-clock-o"></i></div>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <div class="flex justify-between">
+        <div>
+          <p class="text-slate-400 text-sm">抖动 Jitter</p>
+          <p class="text-3xl font-bold text-orange-400 num-animate" id="jitterVal">0</p>
+          <span class="text-sm text-slate-400">ms</span>
+        </div>
+        <div class="text-orange-400 text-3xl opacity-60"><i class="fa fa-random"></i></div>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <div class="flex justify-between">
+        <div>
+          <p class="text-slate-400 text-sm">丢包率</p>
+          <p class="text-3xl font-bold text-net-red num-animate" id="lossVal">0.00</p>
+          <span class="text-sm text-slate-400">%</span>
+        </div>
+        <div class="text-net-red text-3xl opacity-60"><i class="fa fa-exclamation-triangle"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 图表主区域 -->
+  <div class="grid grid-cols-3 gap-5 mb-6">
+    <div class="glass rounded-xl p-5 card-hover col-span-2">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="font-semibold text-lg"><i class="fa fa-line-chart mr-2 text-net-primary"></i>实时网速曲线</h2>
+        <span class="text-xs text-slate-400">最近60秒</span>
+      </div>
+      <div class="h-[280px]">
+        <canvas id="speedChart"></canvas>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold text-lg mb-3"><i class="fa fa-pie-chart mr-2 text-net-yellow"></i>带宽占用分布</h2>
+      <div class="h-[280px]">
+        <canvas id="bandwidthChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-4 gap-5 mb-6">
+    <!-- 网卡信息面板 -->
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold text-lg mb-4"><i class="fa fa-ethernet mr-2 text-cyan-400"></i>网卡信息</h2>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between"><span class="text-slate-400">网卡名称</span><span>以太网适配器</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">MAC地址</span><span id="macAddr">AA:BB:CC:DD:EE:FF</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">本地IP</span><span id="localIp">192.168.1.100</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">网关</span><span>192.168.1.1</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">DNS</span><span>223.5.5.5</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">公网IP</span><span id="publicIp">加载中...</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">网络类型</span><span class="text-net-green">IPv4</span></div>
+      </div>
+    </div>
+    <!-- 局域网在线设备【新增板块】 -->
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold text-lg mb-4 flex justify-between">
+        <span><i class="fa fa-desktop mr-2 text-emerald-400"></i>局域网在线设备</span>
+        <button id="scanLanBtn" class="text-xs px-2 py-1 bg-net-primary rounded hover:bg-blue-700">扫描</button>
+      </h2>
+      <div class="h-[240px] overflow-y-auto scrollbar-thin text-sm space-y-2" id="lanDeviceList">
+        <div class="text-slate-400 text-center py-4">点击扫描，获取内网设备</div>
+      </div>
+    </div>
+    <!-- 活跃连接列表 -->
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold text-lg mb-4"><i class="fa fa-exchange mr-2 text-purple-400"></i>活跃TCP连接</h2>
+      <div class="h-[240px] overflow-y-auto scrollbar-thin text-sm space-y-2" id="connList">
+      </div>
+    </div>
+    <!-- 网络事件日志 -->
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold text-lg mb-4 flex justify-between">
+        <span><i class="fa fa-list-alt mr-2 text-amber-400"></i>网络日志</span>
+        <button id="clearLogBtn" class="text-xs px-2 py-1 bg-slate-700 rounded hover:bg-slate-600">清空</button>
+      </h2>
+      <div class="h-[240px] overflow-y-auto scrollbar-thin text-xs space-y-1.5 font-mono" id="logPanel">
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部扩展区域 -->
+  <div class="grid grid-cols-4 gap-5">
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold mb-3"><i class="fa fa-server mr-2 text-rose-400"></i>目标节点测速</h2>
+      <div class="space-y-3">
+        <button data-host="baidu.com" class="pingHost w-full py-2 rounded bg-slate-700 hover:bg-slate-600 transition text-sm">Ping 百度</button>
+        <button data-host="bilibili.com" class="pingHost w-full py-2 rounded bg-slate-700 hover:bg-slate-600 transition text-sm">Ping B站</button>
+        <button data-host="github.com" class="pingHost w-full py-2 rounded bg-slate-700 hover:bg-slate-600 transition text-sm">Ping Github</button>
+        <input id="customHost" class="w-full bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm" placeholder="自定义域名">
+        <button id="customPingBtn" class="w-full py-2 rounded bg-net-primary hover:bg-blue-700 transition text-sm">开始测试</button>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold mb-3"><i class="fa fa-hdd-o mr-2 text-teal-400"></i>累计流量统计</h2>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between"><span class="text-slate-400">今日接收</span><span id="totalRx">0 GB</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">今日发送</span><span id="totalTx">0 GB</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">总流量</span><span id="totalFlow">0 GB</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">会话时长</span><span id="sessionTime">00:00:00</span></div>
+        <button id="resetFlowBtn" class="w-full mt-2 py-2 rounded bg-slate-700 hover:bg-slate-600 text-sm">重置统计</button>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold mb-3"><i class="fa fa-shield mr-2 text-indigo-400"></i>网络安全状态</h2>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between items-center"><span>防火墙</span><span class="text-net-green"><i class="fa fa-check-circle"></i> 已启用</span></div>
+        <div class="flex justify-between items-center"><span>端口扫描</span><span class="text-net-green"><i class="fa fa-check-circle"></i> 无异常</span></div>
+        <div class="flex justify-between items-center"><span>ARP检测</span><span class="text-net-green"><i class="fa fa-check-circle"></i> 正常</span></div>
+        <div class="flex justify-between items-center"><span>DNS劫持</span><span class="text-net-yellow"><i class="fa fa-minus-circle"></i> 未检测</span></div>
+        <div class="flex justify-between items-center"><span>外网连接</span><span class="text-net-green"><i class="fa fa-check-circle"></i> 连通</span></div>
+      </div>
+    </div>
+    <div class="glass rounded-xl p-5 card-hover">
+      <h2 class="font-semibold mb-3"><i class="fa fa-cogs mr-2 text-gray-400"></i>仪表盘设置</h2>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between items-center">
+          <span>刷新间隔</span>
+          <select id="intervalSelect" class="bg-slate-800 px-2 py-1 rounded border border-slate-600">
+            <option value="500">0.5秒</option>
+            <option value="1000" selected>1秒</option>
+            <option value="2000">2秒</option>
+            <option value="3000">3秒</option>
+          </select>
+        </div>
+        <div class="flex justify-between items-center">
+          <span>曲线保留点数</span>
+          <input type="number" id="chartPoints" value="60" min="10" max="200" class="w-16 bg-slate-800 px-2 py-1 rounded border border-slate-600">
+        </div>
+        <div class="flex justify-between items-center">
+          <span>日志最大行数</span>
+          <input type="number" id="logMax" value="80" min="10" max="300" class="w-16 bg-slate-800 px-2 py-1 rounded border border-slate-600">
+        </div>
+        <button id="saveSettingBtn" class="w-full mt-2 py-2 rounded bg-net-primary hover:bg-blue-700 transition text-sm">保存配置</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 主题切换修复
+const html = document.documentElement;
+const themeBtn = document.getElementById('themeBtn');
+// 读取本地存储
+if(localStorage.getItem('theme') === 'light'){
+  html.classList.add('light');
+  themeBtn.innerHTML = `<i class="fa fa-sun-o"></i> 切换主题`;
+}
+themeBtn.onclick = function(){
+  html.classList.toggle('light');
+  if(html.classList.contains('light')){
+    localStorage.setItem('theme','light');
+    this.innerHTML = `<i class="fa fa-sun-o"></i> 切换主题`;
+  }else{
+    localStorage.setItem('theme','dark');
+    this.innerHTML = `<i class="fa fa-moon-o"></i> 切换主题`;
+  }
+  // 更新图表配色
+  speedChart.update();
+  bandwidthChart.update();
+}
+
+// 全局变量
+let speedChart, bandwidthChart;
+let chartDataDownload = [], chartDataUpload = [], timeLabels = [];
+let autoRefresh = true;
+let refreshTimer;
+let totalRxBytes = 0, totalTxBytes = 0;
+let sessionStart = Date.now();
+
+// 初始化网速曲线图
+function initSpeedChart(){
+  const ctx = document.getElementById('speedChart').getContext('2d');
+  speedChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels:timeLabels,
+      datasets:[
+        {label:'下载 MB/s',data:chartDataDownload,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,0.12)',tension:0.4,fill:true,pointRadius:0},
+        {label:'上传 MB/s',data:chartDataUpload,borderColor:'#eab308',backgroundColor:'rgba(234,179,8,0.12)',tension:0.4,fill:true,pointRadius:0}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:200},
+      plugins:{
+        legend:{
+          labels:{
+            color: html.classList.contains('light') ? "#334155" : "#cbd5e1"
+          }
+        }
+      },
+      scales:{
+        x:{grid:{color:'rgba(100,116,139,0.15)'},ticks:{color: html.classList.contains('light') ? "#475569" : "#94a3b8"}},
+        y:{grid:{color:'rgba(100,116,139,0.15)'},ticks:{color: html.classList.contains('light') ? "#475569" : "#94a3b8"}}
+      }
+    }
+  })
+}
+// 带宽饼图
+function initBandwidthChart(){
+  const ctx = document.getElementById('bandwidthChart').getContext('2d');
+  bandwidthChart = new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:['下载流量','上传流量','空闲带宽'],
+      datasets:[{data:[45,15,40],backgroundColor:['#22c55e','#eab308','#475569'],borderWidth:0}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{
+        legend:{
+          labels:{
+            color: html.classList.contains('light') ? "#334155" : "#cbd5e1"
+          }
+        }
+      }
+    }
+  })
+}
+
+// 模拟生成网络数据（前端无法直接读取网卡真实流量，真实采集需要后端+系统API）
+function fetchNetworkData(){
+  const dl = (Math.random()*25).toFixed(2);
+  const ul = (Math.random()*6).toFixed(2);
+  const ping = Math.floor(Math.random()*60+8);
+  const jitter = Math.floor(Math.random()*12);
+  const loss = (Math.random()*0.8).toFixed(2);
+
+  document.getElementById('downloadSpeed').innerText = dl;
+  document.getElementById('uploadSpeed').innerText = ul;
+  document.getElementById('pingVal').innerText = ping;
+  document.getElementById('jitterVal').innerText = jitter;
+  document.getElementById('lossVal').innerText = loss;
+
+  totalRxBytes += parseFloat(dl)*1024*1024;
+  totalTxBytes += parseFloat(ul)*1024*1024;
+  updateFlowStat();
+
+  // 更新图表
+  const maxPoints = parseInt(document.getElementById('chartPoints').value);
+  const now = new Date().toLocaleTimeString();
+  timeLabels.push(now);
+  chartDataDownload.push(parseFloat(dl));
+  chartDataUpload.push(parseFloat(ul));
+  if(timeLabels.length>maxPoints){
+    timeLabels.shift();chartDataDownload.shift();chartDataUpload.shift();
+  }
+  speedChart.update('none');
+
+  bandwidthChart.data.datasets[0].data = [parseFloat(dl),parseFloat(ul),Math.max(0,30-parseFloat(dl)-parseFloat(ul))];
+  bandwidthChart.update('none');
+
+  addLog(`[${now}] 网络更新 | DL:${dl} MB/s UL:${ul} MB/s Ping:${ping}ms`);
+  renderConnList();
+}
+
+// ============ 新增：局域网设备扫描模拟函数 ============
+document.getElementById('scanLanBtn').onclick = function(){
+  const listDom = document.getElementById('lanDeviceList');
+  listDom.innerHTML = `<div class="text-blue-400 text-center py-4"><i class="fa fa-spinner fa-spin"></i> 正在扫描网段...</div>`;
+  addLog("开始扫描局域网设备...");
+  setTimeout(()=>{
+    // 模拟扫描结果，后端替换这里即可
+    const mockDevices = [
+      {ip:"192.168.1.1",mac:"AA:BB:CC:DD:EE:01",vendor:"TP-Link Router"},
+      {ip:"192.168.1.100",mac:"AA:BB:CC:DD:EE:02",vendor:"Windows PC(本机)"},
+      {ip:"192.168.1.105",mac:"AA:BB:CC:DD:EE:03",vendor:"Xiaomi Phone"},
+      {ip:"192.168.1.110",mac:"AA:BB:CC:DD:EE:04",vendor:"Hisense TV"},
+      {ip:"192.168.1.120",mac:"AA:BB:CC:DD:EE:05",vendor:"Apple Ipad"},
+    ];
+    listDom.innerHTML = '';
+    mockDevices.forEach(dev=>{
+      const item = document.createElement('div');
+      item.className="p-2 bg-slate-800/60 rounded";
+      item.innerHTML = `
+        <div class="flex justify-between">
+          <span class="text-net-green">${dev.ip}</span>
+          <span class="text-slate-400 text-xs">${dev.vendor}</span>
+        </div>
+        <div class="text-xs text-slate-500 mt-1">MAC: ${dev.mac}</div>
+      `;
+      listDom.appendChild(item);
+    })
+    addLog(`局域网扫描完成，共找到 ${mockDevices.length} 台在线设备`);
+  },1800)
+}
+
+// 更新累计流量
+function updateFlowStat(){
+  const rxGB = (totalRxBytes /1024/1024/1024).toFixed(3);
+  const txGB = (totalTxBytes /1024/1024/1024).toFixed(3);
+  const allGB = (Number(rxGB)+Number(txGB)).toFixed(3);
+  document.getElementById('totalRx').innerText = rxGB+' GB';
+  document.getElementById('totalTx').innerText = txGB+' GB';
+  document.getElementById('totalFlow').innerText = allGB+' GB';
+  const sec = Math.floor((Date.now()-sessionStart)/1000);
+  const h = String(Math.floor(sec/3600)).padStart(2,'0');
+  const m = String(Math.floor((sec%3600)/60)).padStart(2,'0');
+  const s = String(sec%60).padStart(2,'0');
+  document.getElementById('sessionTime').innerText = `${h}:${m}:${s}`;
+}
+
+// 添加日志
+function addLog(text){
+  const panel = document.getElementById('logPanel');
+  const maxLog = parseInt(document.getElementById('logMax').value);
+  const div = document.createElement('div');
+  div.className="text-slate-300";
+  div.innerText = text;
+  panel.appendChild(div);
+  if(panel.children.length>maxLog) panel.removeChild(panel.firstChild);
+  panel.scrollTop = panel.scrollHeight;
+}
+
+// 渲染连接列表
+function renderConnList(){
+  const list = document.getElementById('connList');
+  list.innerHTML = '';
+  const mockConns = [
+    {local:":52010",remote:"180.101.49.11:443",state:"ESTABLISHED"},
+    {local:":49122",remote:"203.0.113.22:443",state:"ESTABLISHED"},
+    {local:":51002",remote:"151.101.1.69:443",state:"TIME_WAIT"},
+    {local:":48001",remote:"104.21.8.5:443",state:"ESTABLISHED"},
+    {local:":50111",remote:"220.181.108.77:80",state:"CLOSE_WAIT"},
+  ];
+  mockConns.forEach(c=>{
+    const item = document.createElement('div');
+    item.className="p-2 bg-slate-800/60 rounded flex justify-between";
+    item.innerHTML = `<span>${c.local} → ${c.remote}</span> <span class="${c.state==='ESTABLISHED'?'text-green-400':'text-slate-400'}">${c.state}</span>`;
+    list.appendChild(item);
+  })
+}
+
+// Ping按钮模拟
+document.querySelectorAll('.pingHost').forEach(btn=>{
+  btn.onclick = function(){
+    const host = this.dataset.host;
+    addLog(`> 开始 Ping ${host}`);
+    setTimeout(()=>{
+      const r = Math.floor(Math.random()*50+10);
+      addLog(`< Ping ${host} 完成，延迟: ${r}ms`);
+    },600)
+  }
+})
+document.getElementById('customPingBtn').onclick = ()=>{
+  const h = document.getElementById('customHost').value.trim();
+  if(!h)return;
+  addLog(`> 自定义Ping: ${h}`);
+  setTimeout(()=>addLog(`< Ping ${h} 结果: ${Math.floor(Math.random()*80+15)}ms`),700);
+}
+
+// 重置流量
+document.getElementById('resetFlowBtn').onclick = ()=>{
+  totalRxBytes=0;totalTxBytes=0;sessionStart=Date.now();
+  updateFlowStat();
+  addLog("流量统计已重置");
+}
+// 清空日志
+document.getElementById('clearLogBtn').onclick = ()=>{
+  document.getElementById('logPanel').innerHTML='';
+}
+// 立即刷新
+document.getElementById('refreshBtn').onclick = fetchNetworkData;
+// 保存设置
+document.getElementById('saveSettingBtn').onclick = ()=>{
+  restartTimer();
+  addLog("仪表盘配置已保存");
+}
+// 自动刷新开关
+document.getElementById('autoRefreshToggle').onchange = function(){
+  autoRefresh = this.checked;
+  if(autoRefresh) restartTimer();
+  else clearInterval(refreshTimer);
+}
+
+function restartTimer(){
+  clearInterval(refreshTimer);
+  const ms = parseInt(document.getElementById('intervalSelect').value);
+  refreshTimer = setInterval(()=>{
+    if(autoRefresh) fetchNetworkData();
+  },ms)
+}
+
+// 页面加载初始化
+window.onload = ()=>{
+  initSpeedChart();
+  initBandwidthChart();
+  fetchNetworkData();
+  restartTimer();
+  addLog("✅ 网络仪表盘V2.0启动成功");
+  addLog("💡 局域网设备面板已添加，当前为模拟数据，接入Python后端即可扫描真实设备");
+  renderConnList();
+}
+</script>
+</body>
+</html>
